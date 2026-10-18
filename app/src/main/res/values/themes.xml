@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Launch/window theme: Compose draws the real UI, this only controls the
+         window background before the first frame. Light variant matches the
+         Material3 light surface; see values-night for dark mode. -->
+    <style name="Theme.Athinai" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+
+</resources>

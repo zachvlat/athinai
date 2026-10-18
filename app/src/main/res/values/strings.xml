@@ -1,0 +1,96 @@
+<resources>
+    <string name="app_name">Athinaí</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_map">Map</string>
+    <string name="nav_lines">Lines</string>
+    <string name="nav_stops">Stops</string>
+    <string name="nav_favorites">Favorites</string>
+
+    <!-- Common -->
+    <string name="action_retry">Retry</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_close">Close</string>
+    <string name="action_add">Add</string>
+    <string name="action_remove">Remove</string>
+    <string name="state_loading">Loading…</string>
+    <string name="state_error">Something went wrong. Check your connection.</string>
+    <string name="state_empty">Nothing here yet.</string>
+    <string name="empty_favorites">Star a line or a stop to find it here quickly.</string>
+    <string name="back">Back</string>
+
+    <!-- Lines -->
+    <string name="lines_title">Bus lines</string>
+    <string name="lines_search_hint">Search by number or name…</string>
+    <string name="lines_count">%1$d lines</string>
+    <string name="lines_no_results">No lines match your search.</string>
+
+    <!-- Line detail -->
+    <string name="line_routes">Routes</string>
+    <string name="line_schedule">Timetable</string>
+    <string name="line_schedule_today">Today</string>
+    <string name="line_schedule_today_fmt">Today (%1$s)</string>
+    <string name="line_departures_out">Outbound</string>
+    <string name="line_departures_back">Inbound</string>
+    <string name="line_no_departures">No departures for this day type.</string>
+    <string name="line_track_on_map">Track on map</string>
+    <string name="line_active">Active</string>
+    <string name="line_inactive">Inactive</string>
+    <string name="line_favorite">Favorite this line</string>
+    <string name="line_open_route">Open route</string>
+
+    <!-- Route detail -->
+    <string name="route_live_buses">Live buses</string>
+    <string name="route_stops">Stops</string>
+    <string name="route_no_buses">No buses on this route right now.</string>
+    <string name="route_veh">Vehicle %1$s</string>
+    <string name="route_updated">Updated %1$s</string>
+    <string name="route_heading">Heading %1$d°</string>
+    <string name="route_stop_count">%1$d stops</string>
+
+    <!-- Map -->
+    <string name="map_title">Live map</string>
+    <string name="map_tracked_lines">Tracked lines</string>
+    <string name="map_no_tracked_lines">Star lines to see their buses live on the map</string>
+    <string name="map_my_location">My location</string>
+    <string name="map_fit_lines">Fit tracked lines</string>
+    <string name="map_show_stops">Show stops</string>
+    <string name="map_show_route">Show routes</string>
+    <string name="map_buses_live">%1$d buses live on %2$d lines</string>
+    <string name="map_updated_at">Updated %1$s</string>
+    <string name="map_bus_title">Line %1$s</string>
+    <string name="map_bus_vehicle">Vehicle %1$s · updated %2$s</string>
+    <string name="map_open_line">Open line</string>
+    <string name="map_open_stop">Open stop</string>
+    <string name="map_add_line">Track a line</string>
+    <string name="map_location_denied">Grant location access to center the map on you.</string>
+
+    <!-- Stops -->
+    <string name="stops_title">Nearby stops</string>
+    <string name="stops_refresh_location">Refresh location</string>
+    <string name="stops_permission_rationale">Allow location access to see the stops closest to you.</string>
+    <string name="stops_grant">Allow location</string>
+    <string name="stops_no_location">No location yet — showing central Athens.</string>
+    <string name="stops_distance">%1$s m</string>
+    <string name="stops_distance_km">%1$.1f km</string>
+    <string name="stops_empty">No stops found nearby.</string>
+
+    <!-- Stop detail -->
+    <string name="stop_arrivals">Live arrivals</string>
+    <string name="stop_no_arrivals">No buses are approaching right now.</string>
+    <string name="stop_in_minutes">%1$s′</string>
+    <string name="stop_routes">Lines serving this stop</string>
+    <string name="stop_code">Stop code %1$s</string>
+    <string name="stop_favorite">Favorite this stop</string>
+    <string name="stop_eta">Vehicle %1$s</string>
+
+    <!-- Favorites -->
+    <string name="favorites_title">Favorites</string>
+    <string name="favorites_lines">Favorite lines</string>
+    <string name="favorites_stops">Favorite stops</string>
+
+    <!-- Time -->
+    <string name="time_now">now</string>
+    <string name="time_ago">%1$ds ago</string>
+    <string name="time_ago_min">%1$dm ago</string>
+</resources>

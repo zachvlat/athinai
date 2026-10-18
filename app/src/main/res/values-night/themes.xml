@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Dark variant so the launch window doesn't flash white in dark mode. -->
+    <style name="Theme.Athinai" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF1C1B1F</item>
+    </style>
+
+</resources>

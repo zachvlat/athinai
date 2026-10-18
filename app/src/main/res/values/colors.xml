@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- No named colors needed: the Compose theme (dynamic color on Android 12+,
+         ui/theme/Color.kt fallback below that) supplies every app color. -->
+</resources>
