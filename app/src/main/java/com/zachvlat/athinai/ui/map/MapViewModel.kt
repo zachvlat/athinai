@@ -45,10 +45,23 @@ data class TrackedBus(
     val routeDescr: String?,
 )
 
+/** The lat/lng rectangle currently visible on the map. */
+data class MapBounds(
+    val minLat: Double,
+    val maxLat: Double,
+    val minLng: Double,
+    val maxLng: Double,
+) {
+    fun contains(lat: Double, lng: Double): Boolean =
+        lat in minLat..maxLat && lng in minLng..maxLng
+}
+
 data class MapUiState(
     val trackedLines: List<Line> = emptyList(),
     val shapes: List<RouteShape> = emptyList(),
     val buses: List<TrackedBus> = emptyList(),
+    /** Stops inside the visible map area (thinned out when the area holds too many). */
+    val visibleStops: List<Stop> = emptyList(),
     val loading: Boolean = false,
     val refreshing: Boolean = false,
     val lastUpdatedMs: Long? = null,
@@ -83,6 +96,11 @@ class MapViewModel(private val repository: OasaRepository) : ViewModel() {
 
     private var pollJob: Job? = null
     private var geometryJob: Job? = null
+    private var stopsJob: Job? = null
+
+    /** All stops of the network, once loaded; filtered per viewport by [onViewportChanged]. */
+    private var allStops: List<Stop> = emptyList()
+    private var lastBounds: MapBounds? = null
 
     init {
         viewModelScope.launch { repository.ensureLines() }
@@ -211,6 +229,7 @@ class MapViewModel(private val repository: OasaRepository) : ViewModel() {
         selectedBus = bus
     }
 
+    /** Opens the stop info sheet: name, street and the live arrivals. */
     fun selectStop(stop: Stop) {
         selectedBus = null
         selectedStop = stop
@@ -230,8 +249,42 @@ class MapViewModel(private val repository: OasaRepository) : ViewModel() {
         stopArrivals = emptyList()
     }
 
+    // ------------------------------------------------------------- stops layer
+
+    /** Loads every stop once; the visible subset is then refreshed per viewport. */
+    fun ensureStopsLoaded() {
+        if (allStops.isNotEmpty() || stopsJob?.isActive == true) return
+        stopsJob = viewModelScope.launch {
+            val stops = repository.allStops()
+            if (stops.isEmpty()) return@launch
+            allStops = stops
+            lastBounds?.let { onViewportChanged(it) }
+        }
+    }
+
+    /** Recomputes which stop markers the map should show for the given visible area. */
+    fun onViewportChanged(bounds: MapBounds) {
+        lastBounds = bounds
+        if (allStops.isEmpty()) return
+        val inView = allStops.filter { bounds.contains(it.lat, it.lng) }
+        uiState = uiState.copy(visibleStops = thinOut(inView))
+    }
+
+    /** Keeps marker counts workable when a wide area is on screen: a spread-out subset. */
+    private fun thinOut(stops: List<Stop>): List<Stop> {
+        if (stops.size <= MAX_VISIBLE_STOPS) return stops
+        val step = (stops.size + MAX_VISIBLE_STOPS - 1) / MAX_VISIBLE_STOPS
+        return stops
+            .sortedWith(compareBy<Stop> { it.lat }.thenBy { it.lng })
+            .filterIndexed { index, _ -> index % step == 0 }
+            .take(MAX_VISIBLE_STOPS)
+    }
+
     companion object {
         private const val POLL_INTERVAL_MS = 15_000L
+
+        /** Upper bound on stop markers drawn at once; a wider view shows a subset. */
+        private const val MAX_VISIBLE_STOPS = 500
 
         val Factory = viewModelFactory {
             initializer {

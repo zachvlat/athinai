@@ -63,6 +63,10 @@ class OasaApi(
     suspend fun closestStops(lat: Double, lon: Double): List<Stop> =
         OasaParsers.parseClosestStops(get("act=getClosestStops&p1=$lat&p2=$lon"))
 
+    /** Every stop of the network (~9.4k entries, ~2 MB); heavy, call once and cache. */
+    suspend fun allStops(): List<Stop> =
+        OasaParsers.parseAllStops(get("act=getAllStops"))
+
     suspend fun stopNameAndXY(stopCode: String): Stop? =
         OasaParsers.parseStopNameAndXY(get("act=getStopNameAndXY&p1=$stopCode"))
 

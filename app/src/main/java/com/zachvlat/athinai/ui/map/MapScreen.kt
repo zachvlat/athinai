@@ -4,46 +4,27 @@ import android.Manifest
 import android.graphics.Paint
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DirectionsBus
-import androidx.compose.material.icons.filled.FitScreen
-import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SmallFloatingActionButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -65,7 +46,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zachvlat.athinai.AthinaiApp
 import com.zachvlat.athinai.R
@@ -75,8 +55,11 @@ import com.zachvlat.athinai.ui.components.LineBadge
 import com.zachvlat.athinai.ui.components.LineColors
 import com.zachvlat.athinai.ui.components.SectionHeader
 import com.zachvlat.athinai.ui.components.ageLabel
-import com.zachvlat.athinai.ui.lines.searchLines
 import com.zachvlat.athinai.ui.stops.ArrivalRow
+import org.osmdroid.events.DelayedMapListener
+import org.osmdroid.events.MapListener
+import org.osmdroid.events.ScrollEvent
+import org.osmdroid.events.ZoomEvent
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
@@ -161,6 +144,48 @@ fun MapScreen(
         }
     }
 
+    fun notifyViewport() {
+        val box = mapView.boundingBox
+        vm.onViewportChanged(
+            MapBounds(
+                minLat = box.latSouth,
+                maxLat = box.latNorth,
+                minLng = box.lonWest,
+                maxLng = box.lonEast,
+            )
+        )
+    }
+
+    // Recompute the visible stop markers whenever the camera settles.
+    val viewportListener = remember(mapView) {
+        DelayedMapListener(
+            object : MapListener {
+                override fun onScroll(event: ScrollEvent?): Boolean {
+                    notifyViewport()
+                    return false
+                }
+
+                override fun onZoom(event: ZoomEvent?): Boolean {
+                    notifyViewport()
+                    return false
+                }
+            },
+            VIEWPORT_DEBOUNCE_MS,
+        )
+    }
+
+    DisposableEffect(mapView, viewportListener) {
+        mapView.addMapListener(viewportListener)
+        onDispose { mapView.removeMapListener(viewportListener) }
+    }
+
+    // Load every stop once; the viewport listener then keeps the visible set in sync.
+    LaunchedEffect(mapView) {
+        vm.ensureStopsLoaded()
+        // The bounding box is only meaningful once the view has been laid out.
+        mapView.post { notifyViewport() }
+    }
+
     var locationGranted by remember {
         mutableStateOf(app.locationProvider.hasPermission(context))
     }
@@ -190,28 +215,24 @@ fun MapScreen(
         mapView.invalidate()
     }
 
-    // Stop markers.
-    LaunchedEffect(state.shapes, state.showStops) {
+    // Stop markers for the visible map area; tapping one opens its detail screen.
+    LaunchedEffect(state.visibleStops, state.showStops) {
         stopsFolder.clearAll()
         if (state.showStops) {
-            val seen = HashSet<String>()
-            state.shapes.forEach { shape ->
-                shape.stops.forEach { stop ->
-                    if (!seen.add(stop.stopCode)) return@forEach
-                    stopsFolder.add(
-                        Marker(mapView).apply {
-                            position = GeoPoint(stop.lat, stop.lng)
-                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                            icon = stopIcon
-                            title = stop.descr
-                            subDescription = stop.street
-                            setOnMarkerClickListener { _, _ ->
-                                vm.selectStop(stop)
-                                true
-                            }
+            state.visibleStops.forEach { stop ->
+                stopsFolder.add(
+                    Marker(mapView).apply {
+                        position = GeoPoint(stop.lat, stop.lng)
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                        icon = stopIcon
+                        title = stop.descr
+                        subDescription = stop.street ?: stop.stopCode
+                        setOnMarkerClickListener { _, _ ->
+                            vm.selectStop(stop)
+                            true
                         }
-                    )
-                }
+                    }
+                )
             }
         }
         mapView.invalidate()
@@ -258,163 +279,38 @@ fun MapScreen(
         }
     }
 
-    var showPicker by remember { mutableStateOf(false) }
-    var pickerQuery by remember { mutableStateOf("") }
-
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.systemBars),
+    ) {
         androidx.compose.ui.viewinterop.AndroidView(
             factory = { mapView },
             modifier = Modifier.fillMaxSize(),
         )
 
-        // Tracked lines + status pill.
-        Surface(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(8.dp),
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.93f),
-            shadowElevation = 4.dp,
-        ) {
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.map_tracked_lines),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(state.trackedLines, key = { it.lineCode }) { line ->
-                            FilterChip(
-                                selected = true,
-                                onClick = { onOpenLine(line.lineCode) },
-                                label = { Text(line.lineId) },
-                                trailingIcon = {
-                                    IconButton(
-                                        onClick = { vm.untrackLine(line.lineCode) },
-                                        modifier = Modifier.size(18.dp),
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Close,
-                                            contentDescription = stringResource(R.string.action_remove),
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                    }
-                                },
-                            )
-                        }
-                    }
-                    IconButton(onClick = { showPicker = true }) {
-                        Icon(
-                            Icons.Default.Add,
-                            contentDescription = stringResource(R.string.map_add_line),
-                        )
-                    }
-                }
-                val age = state.lastUpdatedMs?.let { (System.currentTimeMillis() - it) / 1000 }
-                val updated = age?.let { " · " + stringResource(R.string.map_updated_at, ageLabel(it)) }
-                    .orEmpty()
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(
-                            R.string.map_buses_live,
-                            state.buses.size,
-                            state.trackedLines.size,
-                        ) + updated,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (state.refreshing) {
-                        Spacer(Modifier.width(6.dp))
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(10.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    }
-                }
-            }
-        }
-
-        // Map control buttons.
-        Column(
+        SmallFloatingActionButton(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            horizontalAlignment = Alignment.End,
-        ) {
-            SmallFloatingActionButton(
-                onClick = {
-                    if (locationGranted) {
-                        myLocationOverlay.enableFollowLocation()
-                        mapView.controller.setZoom(16.0)
-                    } else {
-                        permissionLauncher.launch(
-                            arrayOf(
-                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                Manifest.permission.ACCESS_COARSE_LOCATION,
-                            )
+            onClick = {
+                if (locationGranted) {
+                    myLocationOverlay.enableFollowLocation()
+                    mapView.controller.setZoom(16.0)
+                } else {
+                    permissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION,
                         )
-                    }
-                },
-            ) {
-                Icon(
-                    Icons.Default.MyLocation,
-                    contentDescription = stringResource(R.string.map_my_location),
-                )
-            }
-            SmallFloatingActionButton(onClick = vm::requestFit) {
-                Icon(
-                    Icons.Default.FitScreen,
-                    contentDescription = stringResource(R.string.map_fit_lines),
-                )
-            }
-            SmallFloatingActionButton(onClick = vm::refreshBuses) {
-                Icon(
-                    Icons.Default.Refresh,
-                    contentDescription = stringResource(R.string.action_refresh),
-                )
-            }
-            SmallFloatingActionButton(
-                onClick = vm::toggleStopsLayer,
-                containerColor = if (state.showStops) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surfaceVariant,
-            ) {
-                Icon(
-                    Icons.Default.Layers,
-                    contentDescription = stringResource(R.string.map_show_stops),
-                )
-            }
-        }
-
-        // Guidance card when nothing is tracked yet.
-        if (state.trackedLines.isEmpty() && !state.loading) {
-            Card(
-                modifier = Modifier.align(Alignment.Center),
-                shape = RoundedCornerShape(18.dp),
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(
-                        Icons.Default.DirectionsBus,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(40.dp),
                     )
-                    Text(
-                        text = stringResource(R.string.map_no_tracked_lines),
-                        modifier = Modifier.padding(vertical = 12.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
-                    Button(onClick = { showPicker = true }) {
-                        Text(stringResource(R.string.map_add_line))
-                    }
                 }
-            }
+            },
+        ) {
+            Icon(
+                Icons.Default.MyLocation,
+                contentDescription = stringResource(R.string.map_my_location),
+            )
         }
 
         // Vehicle info sheet.
@@ -445,56 +341,6 @@ fun MapScreen(
             }
         }
 
-        // Line picker sheet.
-        if (showPicker) {
-            val allLines by vm.allLines.collectAsStateWithLifecycle()
-            ModalBottomSheet(onDismissRequest = { showPicker = false }) {
-                Column {
-                    OutlinedTextField(
-                        value = pickerQuery,
-                        onValueChange = { pickerQuery = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        placeholder = { Text(stringResource(R.string.lines_search_hint)) },
-                        leadingIcon = {
-                            Icon(Icons.Default.Search, contentDescription = null)
-                        },
-                        singleLine = true,
-                    )
-                    val results = remember(allLines, pickerQuery) {
-                        searchLines(allLines.orEmpty(), pickerQuery)
-                    }
-                    val trackedCodes = state.trackedLines.map { it.lineCode }.toSet()
-                    LazyColumn(Modifier.heightIn(max = 460.dp)) {
-                        items(results, key = { it.lineCode }) { line ->
-                            val tracked = line.lineCode in trackedCodes
-                            ListItem(
-                                headlineContent = { Text(line.descr, maxLines = 2) },
-                                supportingContent = line.descrEng?.let {
-                                    { Text(it, maxLines = 1) }
-                                },
-                                leadingContent = { LineBadge(lineId = line.lineId) },
-                                trailingContent = if (tracked) {
-                                    {
-                                        Icon(
-                                            Icons.Default.CheckCircle,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                } else null,
-                                modifier = Modifier.clickable {
-                                    if (tracked) vm.untrackLine(line.lineCode)
-                                    else vm.trackLine(line.lineCode)
-                                },
-                            )
-                            HorizontalDivider()
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -633,3 +479,6 @@ private fun StopSheetContent(
 private fun FolderOverlay.clearAll() {
     items.toList().forEach { remove(it) }
 }
+
+/** Delay before the stop layer reacts to camera changes, so panning stays smooth. */
+private const val VIEWPORT_DEBOUNCE_MS = 250L

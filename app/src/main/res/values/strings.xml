@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Athinaí</string>
+    <string name="app_name">Athinai</string>
 
     <!-- Bottom navigation -->
     <string name="nav_map">Map</string>
@@ -50,19 +50,12 @@
 
     <!-- Map -->
     <string name="map_title">Live map</string>
-    <string name="map_tracked_lines">Tracked lines</string>
-    <string name="map_no_tracked_lines">Star lines to see their buses live on the map</string>
     <string name="map_my_location">My location</string>
-    <string name="map_fit_lines">Fit tracked lines</string>
-    <string name="map_show_stops">Show stops</string>
     <string name="map_show_route">Show routes</string>
-    <string name="map_buses_live">%1$d buses live on %2$d lines</string>
-    <string name="map_updated_at">Updated %1$s</string>
     <string name="map_bus_title">Line %1$s</string>
     <string name="map_bus_vehicle">Vehicle %1$s · updated %2$s</string>
     <string name="map_open_line">Open line</string>
     <string name="map_open_stop">Open stop</string>
-    <string name="map_add_line">Track a line</string>
     <string name="map_location_denied">Grant location access to center the map on you.</string>
 
     <!-- Stops -->

@@ -103,6 +103,24 @@ class OasaRepository(private val context: Context) {
         return stops
     }
 
+    private val _allStops = MutableStateFlow<List<Stop>?>(null)
+
+    /**
+     * Every stop of the network (from `getAllStops`), fetched and parsed off the main
+     * thread at most once per session. The result also seeds [stopsCache] so that any
+     * of these stops can be opened without another request.
+     */
+    suspend fun allStops(): List<Stop> {
+        _allStops.value?.let { return it }
+        return withContext(Dispatchers.IO) {
+            val fetched = api.allStops()
+            if (fetched.isEmpty()) return@withContext emptyList()
+            _allStops.value = fetched
+            seedStops(fetched)
+            fetched
+        }
+    }
+
     suspend fun routesForStop(stopCode: String): List<RouteOnStop> {
         routesForStopCache.value[stopCode]?.let { return it }
         val fetched = api.routesForStop(stopCode)

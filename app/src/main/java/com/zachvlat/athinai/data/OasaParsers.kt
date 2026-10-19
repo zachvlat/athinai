@@ -201,6 +201,23 @@ object OasaParsers {
     fun parseClosestStops(body: String?): List<Stop> =
         parseArray(body)?.mapObjects { o -> parseStop(o) }.orEmpty()
 
+    /** Every stop of the network, from `getAllStops` (different key spelling than the rest). */
+    fun parseAllStops(body: String?): List<Stop> =
+        parseArray(body)?.mapObjects { o ->
+            Stop(
+                stopCode = o.string("stop_code") ?: return@mapObjects null,
+                stopId = o.string("stop_id"),
+                descr = o.string("stop_descr") ?: o.string("stop_descr_eng").orEmpty(),
+                descrEng = o.string("stop_descr_eng"),
+                street = null,
+                heading = o.intOrNull("stop_heading"),
+                lat = o.doubleOrNull("stop_lat") ?: return@mapObjects null,
+                lng = o.doubleOrNull("stop_lng") ?: return@mapObjects null,
+                orderOnRoute = null,
+                amea = false,
+            )
+        }.orEmpty()
+
     fun parseStopNameAndXY(body: String?): Stop? {
         val arr = parseArray(body) ?: return null
         if (arr.length() == 0) return null

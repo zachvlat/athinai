@@ -136,6 +136,29 @@ class OasaParsersTest {
     // ----------------------------------------------------------------- stops
 
     @Test
+    fun `parses the full stop list from getAllStops`() {
+        val stops = OasaParsers.parseAllStops(
+            """[{"stop_code":"61125","stop_descr":"ΑΦΕΤΗΡΙΑ","stop_descr_eng":"AFETHRIA",
+                 "stop_id":"061125","stop_lng":"23.7235927","stop_lat":"37.9841147","stop_heading":"-1"},
+                {"stop_code":"-2","stop_descr":"ΓΡΑΜΜΑΤΙΚΟ","stop_descr_eng":"GRAMMATIKO",
+                 "stop_id":"00061","stop_lng":"23.965918","stop_lat":"38.202772","stop_heading":null},
+                {"stop_code":"999","stop_descr":"ΧΩΡΙΣ ΣΥΝΤΕΤΑΓΜΕΝΕΣ","stop_lat":null,"stop_lng":null}]"""
+        )
+        // The stop without coordinates is dropped.
+        assertEquals(2, stops.size)
+        val first = stops[0]
+        assertEquals("61125", first.stopCode)
+        assertEquals("061125", first.stopId)
+        assertEquals("ΑΦΕΤΗΡΙΑ", first.descr)
+        assertEquals("AFETHRIA", first.descrEng)
+        assertEquals(37.9841147, first.lat, 1e-7)
+        assertEquals(23.7235927, first.lng, 1e-7)
+        assertEquals(-1, first.heading)
+        assertNull(stops[1].heading)
+        assertEquals(38.202772, stops[1].lat, 1e-7)
+    }
+
+    @Test
     fun `parses stop arrivals`() {
         val arrivals = OasaParsers.parseStopArrivals(
             """[{"route_code":"3345","veh_code":"34484","btime2":"4"},
@@ -168,6 +191,7 @@ class OasaParsersTest {
             assertTrue(OasaParsers.parseRoutes(shape).isEmpty())
             assertTrue(OasaParsers.parseBusLocations(shape).isEmpty())
             assertTrue(OasaParsers.parseClosestStops(shape).isEmpty())
+            assertTrue(OasaParsers.parseAllStops(shape).isEmpty())
             assertTrue(OasaParsers.parseStopArrivals(shape).isEmpty())
             assertTrue(OasaParsers.parseRoutesForStop(shape).isEmpty())
             assertNull(OasaParsers.parseRouteDetails(shape, "1"))
